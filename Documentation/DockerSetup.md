@@ -23,6 +23,8 @@ docker-compose down
 ```
 
 ### Option 2: Using Docker directly
+
+```bash
 # Build the image
 docker build -t theoffice-api-level0:latest -f Dockerfile .
 
@@ -33,7 +35,7 @@ docker run -d \
 -e ASPNETCORE_ENVIRONMENT=Development \
 -e MATURITY_LEVEL=Level0 \
 theoffice-api-level0:latest
-
+```
 
 ## Configuration
 
