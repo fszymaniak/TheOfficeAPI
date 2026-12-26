@@ -12,7 +12,7 @@ The Office API is an educational project that implements all four levels of the 
 - **Episode Data**: Information about all 9 seasons of "The Office"
 - **Interactive Documentation**: Swagger UI for all API versions
 - **Multiple Deployment Options**: Local, Docker, and Railway support
-- **.NET 9.0**: Built with the latest .NET framework
+- **.NET 10.0**: Built with the latest .NET framework
 - **Educational Resource**: Perfect for learning REST API design principles
 
 ## Richardson Maturity Model Levels
@@ -43,7 +43,7 @@ For detailed information about each level, see [Documentation/RichardsonMaturity
 
 ### Prerequisites
 
-- [.NET 9.0 SDK](https://dotnet.microsoft.com/download/dotnet/9.0)
+- [.NET 10.0 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
 - Docker (optional, for containerized deployment)
 
 ### Running Locally
@@ -352,7 +352,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 - **Richardson Maturity Model**: Leonard Richardson
 - **The Office**: NBC Universal
-- Built with .NET 9.0 and ASP.NET Core
+- Built with .NET 10.0 and ASP.NET Core
 
 ## Contact
 
