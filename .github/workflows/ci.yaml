@@ -321,7 +321,7 @@ jobs:
             echo "StrykerOutput directory not found!"
           fi
           echo "stryker_exit_code=$STRYKER_EXIT_CODE" >> $GITHUB_OUTPUT
-        timeout-minutes: 30
+        timeout-minutes: 75
         continue-on-error: true
 
       - name: Prepare Stryker Report for upload
@@ -469,7 +469,7 @@ jobs:
             <div class="info">
               <p><strong>Possible reasons:</strong></p>
               <ul style="margin-left: 20px;">
-                <li>Mutation testing timed out (30 min limit)</li>
+                <li>Mutation testing timed out (75 min limit)</li>
                 <li>Build or test failures prevented Stryker from running</li>
                 <li>Insufficient memory or resources</li>
                 <li>Stryker HTML reporter not configured correctly</li>

@@ -23,7 +23,7 @@
       "break": 0
     },
     "mutation-level": "Standard",
-    "concurrency": 2,
+    "concurrency": 4,
     "coverage-analysis": "perTest",
     "ignore-methods": [
       "*ToString*",
