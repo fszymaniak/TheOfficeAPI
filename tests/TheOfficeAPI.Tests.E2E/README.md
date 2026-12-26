@@ -54,7 +54,7 @@ E2E tests run automatically in the **CD (Continuous Deployment) pipeline** after
 The `API_BASE_URL` is configured in `.github/workflows/cd.yaml` as:
 ```yaml
 env:
-  RAILWAY_URL: 'https://theofficeapi-production-5d8f.up.railway.app'
+  API_BASE_URL: ${{ vars.API_BASE_URL || 'https://theofficeapi-production-5d8f.up.railway.app' }}
 ```
 
 **No additional configuration needed** - E2E tests run automatically after each deployment to validate the deployed API.
@@ -62,7 +62,7 @@ env:
 ## Running Tests Locally
 
 ### Prerequisites
-- .NET 9.0 SDK installed
+- .NET 10.0 SDK installed
 - A deployed instance of The Office API (or local instance running on a specific port)
 
 ### Run All E2E Tests
@@ -112,7 +112,7 @@ e2e-tests:
   name: End-to-End Tests
   needs: health-check
   env:
-    API_BASE_URL: ${{ env.RAILWAY_URL }}
+    API_BASE_URL: ${{ env.API_BASE_URL }}
 ```
 
 **Key Points:**
@@ -235,7 +235,7 @@ export API_BASE_URL=https://your-api.com
 **Solutions:**
 - Verify the Railway deployment completed successfully
 - Check Railway deployment logs for errors
-- Ensure the `RAILWAY_URL` in `cd.yaml` is correct
+- Ensure the `API_BASE_URL` repository variable (or its default in `cd.yaml`) is correct
 - Review GitHub Actions CD logs for detailed error messages
 
 ## Best Practices

@@ -296,7 +296,7 @@ jobs:
           echo "Starting mutation testing with detailed logging..."
           set +e
           dotnet stryker --config-file stryker-config.ci.json --verbosity debug --log-to-file 2>&1 | tee stryker-console.log
-          STRYKER_EXIT_CODE=$?
+          STRYKER_EXIT_CODE=${PIPESTATUS[0]}
           set -e
           echo ""
           echo "Stryker exit code: $STRYKER_EXIT_CODE"
@@ -637,6 +637,44 @@ jobs:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         continue-on-error: true
 
+  # Build the Docker image on every run; publish it to GHCR only from main
+  docker-image:
+    runs-on: ubuntu-latest
+    name: Docker Image
+    needs: [build-and-unit-tests, mocked-integration-tests]
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -t theofficeapi:ci .
+
+      - name: Smoke test image
+        run: |
+          docker run -d --name smoke -p 8080:8080 theofficeapi:ci
+          for i in {1..15}; do
+            if curl -fsS http://localhost:8080/api/v0/health/live; then exit 0; fi
+            sleep 2
+          done
+          docker logs smoke
+          exit 1
+
+      - name: Publish image to GHCR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for tag in latest "sha-${GITHUB_SHA}"; do
+            docker tag theofficeapi:ci "$IMAGE:$tag"
+            docker push "$IMAGE:$tag"
+          done
+
   # Job 5: Deploy Test Reports to GitHub Pages
   deploy-test-reports:
     runs-on: ubuntu-latest
@@ -848,12 +886,12 @@ jobs:
   ci-summary:
     runs-on: ubuntu-latest
     name: CI Summary
-    needs: [build-and-unit-tests, mocked-integration-tests, mutation-testing, code-quality, deploy-test-reports]
+    needs: [build-and-unit-tests, mocked-integration-tests, mutation-testing, code-quality, docker-image, deploy-test-reports]
     if: always()
     
     steps:
       - name: CI Success
-        if: needs.build-and-unit-tests.result == 'success' && needs.mocked-integration-tests.result == 'success'
+        if: needs.build-and-unit-tests.result == 'success' && needs.mocked-integration-tests.result == 'success' && needs.docker-image.result == 'success'
         run: |
           echo "========================================"
           echo "CI Pipeline - All Checks Passed!"
@@ -862,6 +900,7 @@ jobs:
           echo "Build: SUCCESS"
           echo "Unit Tests: PASSED"
           echo "Mocked Integration Tests: PASSED"
+          echo "Docker Image: SUCCESS"
           echo "Mutation Testing: ${{ needs.mutation-testing.result }}"
           echo "Code Quality: ${{ needs.code-quality.result }}"
           echo "Test Reports: ${{ needs.deploy-test-reports.result }}"
@@ -876,7 +915,7 @@ jobs:
           fi
 
       - name: CI Failure
-        if: needs.build-and-unit-tests.result == 'failure' || needs.mocked-integration-tests.result == 'failure'
+        if: needs.build-and-unit-tests.result == 'failure' || needs.mocked-integration-tests.result == 'failure' || needs.docker-image.result == 'failure'
         run: |
           echo "========================================"
           echo "CI Pipeline Failed!"
@@ -884,5 +923,6 @@ jobs:
           echo ""
           [ "${{ needs.build-and-unit-tests.result }}" == "failure" ] && echo "FAILED: Build or Unit Tests"
           [ "${{ needs.mocked-integration-tests.result }}" == "failure" ] && echo "FAILED: Mocked Integration Tests"
+          [ "${{ needs.docker-image.result }}" == "failure" ] && echo "FAILED: Docker Image"
           echo ""
           exit 1
