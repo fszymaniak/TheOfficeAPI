@@ -120,16 +120,6 @@ public class EpisodesController : ControllerBase
 
             var episode = _theOfficeService.GetEpisode(seasonNumber, episodeNumber);
 
-            if (episode == null)
-            {
-                return Ok(new ApiResponse<object>
-                {
-                    Success = false,
-                    Error = $"Episode {episodeNumber} of season {seasonNumber} not found",
-                    Message = "Episode not found"
-                });
-            }
-
             return Ok(new ApiResponse<Episode>
             {
                 Success = true,

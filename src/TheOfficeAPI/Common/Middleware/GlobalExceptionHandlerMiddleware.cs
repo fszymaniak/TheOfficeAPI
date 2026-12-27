@@ -49,7 +49,6 @@ public class GlobalExceptionHandlerMiddleware
         // Determine status code and message based on exception type
         switch (exception)
         {
-            case ArgumentNullException:
             case ArgumentException:
                 errorResponse.StatusCode = (int)HttpStatusCode.BadRequest;
                 errorResponse.Message = "Invalid request parameters";
@@ -95,7 +94,6 @@ public class GlobalExceptionHandlerMiddleware
         {
             // In production, only include the exception message for known exception types
             if (exception is ArgumentException ||
-                exception is ArgumentNullException ||
                 exception is KeyNotFoundException ||
                 exception is InvalidOperationException)
             {

@@ -157,8 +157,8 @@ public class EpisodesController : ControllerBase
     /// Response (404 Not Found):
     /// {
     ///   "success": false,
-    ///   "error": "Episode 99 of season 2 not found",
-    ///   "message": "Episode not found",
+    ///   "error": "Episode parameter is outside of the scope. Please select the episode number between 1 and 22 (inclusive).",
+    ///   "message": "Invalid request",
     ///   "links": [
     ///     { "rel": "episodes", "href": "/api/v3/seasons/2/episodes", "method": "GET" },
     ///     { "rel": "season", "href": "/api/v3/seasons/2", "method": "GET" },
@@ -181,23 +181,6 @@ public class EpisodesController : ControllerBase
             if (episodeRangeValidation != null) return episodeRangeValidation;
 
             var episode = _theOfficeService.GetEpisode(seasonNumber, episodeNumber);
-
-            if (episode == null)
-            {
-                return NotFound(new HateoasResponse<object>
-                {
-                    Success = false,
-                    Error = $"Episode {episodeNumber} of season {seasonNumber} not found",
-                    Message = "Episode not found",
-                    Links = new List<Link>
-                    {
-                        new Link { Rel = "episodes", Href = $"/api/v3/seasons/{seasonNumber}/episodes", Method = "GET" },
-                        new Link { Rel = RelSeason, Href = $"/api/v3/seasons/{seasonNumber}", Method = "GET" },
-                        new Link { Rel = RelCollection, Href = "/api/v3/seasons", Method = "GET" }
-                    }
-                });
-            }
-
             var episodeResource = new EpisodeResource
             {
                 Season = episode.Season,

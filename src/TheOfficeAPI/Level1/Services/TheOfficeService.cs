@@ -24,9 +24,9 @@ namespace TheOfficeAPI.Level1.Services
             return _episodes.Where(e => e.Season == season).ToList();
         }
 
-        public Episode? GetEpisode(int season, int episode)
+        public Episode GetEpisode(int season, int episode)
         {
-            return _episodes.FirstOrDefault(e => e.Season == season && e.EpisodeNumber == episode);
+            return _episodes.First(e => e.Season == season && e.EpisodeNumber == episode);
         }
 
         private List<Season> InitializeSeasons()
