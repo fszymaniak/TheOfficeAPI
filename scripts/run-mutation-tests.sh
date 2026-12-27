@@ -17,7 +17,7 @@ NC='\033[0m' # No Color
 
 # Check if dotnet is installed
 if ! command -v dotnet &> /dev/null; then
-    echo "Error: .NET SDK is not installed. Please install .NET 9.0 SDK."
+    echo "Error: .NET SDK is not installed. Please install .NET 10.0 SDK."
     exit 1
 fi
 

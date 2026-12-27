@@ -113,17 +113,7 @@ public class SeasonsController : ControllerBase
             if (seasonRangeValidation != null) return seasonRangeValidation;
 
             var seasons = _theOfficeService.GetAllSeasons();
-            var season = seasons.FirstOrDefault(s => s.SeasonNumber == seasonNumber.ToString());
-
-            if (season == null)
-            {
-                return NotFound(new ApiResponse<object>
-                {
-                    Success = false,
-                    Error = $"Season {seasonNumber} not found",
-                    Message = "Season not found"
-                });
-            }
+            var season = seasons.First(s => s.SeasonNumber == seasonNumber.ToString());
 
             return Ok(new ApiResponse<Season>
             {

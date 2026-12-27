@@ -7,17 +7,21 @@ services:
       dockerfile: Dockerfile
     container_name: theoffice-api-level0
     ports:
-      - "5000:8080"
-      - "5001:8081"
+      - "${HOST_PORT:-5000}:8080"
     environment:
-      - ASPNETCORE_ENVIRONMENT=Development
-      - MATURITY_LEVEL=Level0
-      - ASPNETCORE_URLS=http://+:8080
+      - ASPNETCORE_ENVIRONMENT=${ASPNETCORE_ENVIRONMENT:-Development}
+      - MATURITY_LEVEL=${MATURITY_LEVEL:-Level0}
+      - PORT=8080
     networks:
       - theoffice-network
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8080/api/v0/health/live"]
+      # The aspnet base image ships without curl/wget, so use bash's /dev/tcp
+      test:
+        - CMD
+        - bash
+        - -c
+        - 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf "GET /swagger/index.html HTTP/1.0\r\nHost: localhost\r\n\r\n" >&3 && head -n 1 <&3 | grep -q " 200 "'
       interval: 30s
       timeout: 10s
       retries: 3

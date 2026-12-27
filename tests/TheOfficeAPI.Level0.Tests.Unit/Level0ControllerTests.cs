@@ -208,4 +208,52 @@ public class Level0ControllerTests
         Assert.True(response.Success);
         Assert.NotNull(response.Data);
     }
+
+    [Theory]
+    [InlineData(0, 1, "Season parameter is outside of the scope. Please select the season number between 1 and 9 (inclusive).")]
+    [InlineData(10, 1, "Season parameter is outside of the scope. Please select the season number between 1 and 9 (inclusive).")]
+    [InlineData(1, 0, "Episode parameter is outside of the scope. Please select the episode number between 1 and 6 (inclusive).")]
+    [InlineData(1, 7, "Episode parameter is outside of the scope. Please select the episode number between 1 and 6 (inclusive).")]
+    public void HandleRequest_GetEpisode_JustOutsideRange_ReturnsError(int season, int episode, string error)
+    {
+        var request = new ApiRequest { Action = "getEpisode", Season = season, Episode = episode };
+
+        var result = Assert.IsType<OkObjectResult>(_controller.HandleRequest(request));
+        var response = Assert.IsType<ApiResponse<List<Episode>>>(result.Value);
+
+        Assert.False(response.Success);
+        Assert.Equal(error, response.Error);
+        Assert.Equal("Invalid request", response.Message);
+    }
+
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(1, 6)]
+    [InlineData(9, 1)]
+    [InlineData(9, 23)]
+    public void HandleRequest_GetEpisode_AtRangeBoundary_ReturnsRequestedEpisode(int season, int episode)
+    {
+        var request = new ApiRequest { Action = "getEpisode", Season = season, Episode = episode };
+
+        var result = Assert.IsType<OkObjectResult>(_controller.HandleRequest(request));
+        var response = Assert.IsType<ApiResponse<Episode>>(result.Value);
+
+        Assert.True(response.Success);
+        Assert.Equal(season, response.Data!.Season);
+        Assert.Equal(episode, response.Data.EpisodeNumber);
+    }
+
+    [Fact]
+    public void HandleRequest_WhenServiceFails_ReturnsErrorInBody()
+    {
+        // A missing service makes every service call throw
+        var controller = new Level0Controller(null!);
+
+        var result = Assert.IsType<OkObjectResult>(controller.HandleRequest(new ApiRequest { Action = "getAllSeasons" }));
+        var response = Assert.IsType<ApiResponse<object>>(result.Value);
+
+        Assert.False(response.Success);
+        Assert.False(string.IsNullOrEmpty(response.Error));
+        Assert.Equal("An error occurred while processing the request", response.Message);
+    }
 }

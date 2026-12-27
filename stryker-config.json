@@ -7,6 +7,10 @@
     "configuration": "Debug",
     "coverage-analysis": "perTest",
     "break-on-initial-test-failure": true,
+    "mutate": [
+      "**/*.cs",
+      "!**/Common/Data/**/*.cs"
+    ],
     "reporters": [
       "html",
       "progress",

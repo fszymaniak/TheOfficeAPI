@@ -111,8 +111,8 @@ public class EpisodesController : ControllerBase
     /// Response (404 Not Found):
     /// {
     ///   "success": false,
-    ///   "error": "Episode 99 of season 2 not found",
-    ///   "message": "Episode not found"
+    ///   "error": "Episode parameter is outside of the scope. Please select the episode number between 1 and 22 (inclusive).",
+    ///   "message": "Invalid request"
     /// }
     /// </code>
     /// </example>
@@ -130,16 +130,6 @@ public class EpisodesController : ControllerBase
             if (episodeRangeValidation != null) return episodeRangeValidation;
 
             var episode = _theOfficeService.GetEpisode(seasonNumber, episodeNumber);
-
-            if (episode == null)
-            {
-                return NotFound(new ApiResponse<object>
-                {
-                    Success = false,
-                    Error = $"Episode {episodeNumber} of season {seasonNumber} not found",
-                    Message = "Episode not found"
-                });
-            }
 
             return Ok(new ApiResponse<Episode>
             {

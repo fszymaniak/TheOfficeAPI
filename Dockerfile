@@ -1,25 +1,14 @@
 ﻿# Build stage
-FROM mcr.microsoft.com/dotnet/sdk:9.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /app
 
-# Copy solution and all .csproj files
-COPY *.sln ./
-COPY src/TheOfficeAPI/*.csproj ./src/TheOfficeAPI/
-COPY tests/TheOfficeAPI.Level0.Tests.Unit/*.csproj ./tests/TheOfficeAPI.Level0.Tests.Unit/
-COPY tests/TheOfficeAPI.Level0.Tests.Integration/*.csproj ./tests/TheOfficeAPI.Level0.Tests.Integration/
-COPY tests/TheOfficeAPI.Level1.Tests.Unit/*.csproj ./tests/TheOfficeAPI.Level1.Tests.Unit/
-COPY tests/TheOfficeAPI.Level1.Tests.Integration/*.csproj ./tests/TheOfficeAPI.Level1.Tests.Integration/
-COPY tests/TheOfficeAPI.Level2.Tests.Unit/*.csproj ./tests/TheOfficeAPI.Level2.Tests.Unit/
-COPY tests/TheOfficeAPI.Level2.Tests.Integration/*.csproj ./tests/TheOfficeAPI.Level2.Tests.Integration/
-COPY tests/TheOfficeAPI.Level3.Tests.Unit/*.csproj ./tests/TheOfficeAPI.Level3.Tests.Unit/
-COPY tests/TheOfficeAPI.Level3.Tests.Integration/*.csproj ./tests/TheOfficeAPI.Level3.Tests.Integration/
-COPY tests/TheOfficeAPI.Tests.E2E/*.csproj ./tests/TheOfficeAPI.Tests.E2E/
+# Restore only the application project (tests are not needed in the image)
+COPY Directory.Packages.props ./
+COPY src/TheOfficeAPI/TheOfficeAPI.csproj ./src/TheOfficeAPI/
+RUN dotnet restore src/TheOfficeAPI/TheOfficeAPI.csproj
 
-# Restore dependencies
-RUN dotnet restore TheOfficeAPI.sln
-
-# Copy rest of the code
-COPY . ./
+# Copy the application source
+COPY src/TheOfficeAPI/ ./src/TheOfficeAPI/
 
 # Publish main project
 RUN dotnet publish src/TheOfficeAPI/TheOfficeAPI.csproj \
@@ -28,7 +17,7 @@ RUN dotnet publish src/TheOfficeAPI/TheOfficeAPI.csproj \
     --no-restore
 
 # Runtime stage
-FROM mcr.microsoft.com/dotnet/aspnet:9.0
+FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
 
 # Copy compiled files
@@ -41,6 +30,9 @@ ENV MATURITY_LEVEL=Level0
 
 # Expose port 8080
 EXPOSE 8080
+
+# Run as the non-root user provided by the base image
+USER $APP_UID
 
 # Entry point
 ENTRYPOINT ["dotnet", "TheOfficeAPI.dll"]

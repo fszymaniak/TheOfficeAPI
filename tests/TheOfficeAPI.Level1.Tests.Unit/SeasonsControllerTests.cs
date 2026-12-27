@@ -55,4 +55,36 @@ public class SeasonsControllerTests
         Assert.NotNull(result);
         Assert.Equal(200, result.StatusCode);
     }
+
+    [Fact]
+    public void GetAllSeasons_ReturnsSeasonsInOrder()
+    {
+        var response = Assert.IsType<ApiResponse<List<Season>>>(
+            Assert.IsType<OkObjectResult>(_controller.GetAllSeasons()).Value);
+
+        Assert.Equal(Enumerable.Range(1, 9).Select(n => n.ToString()), response.Data!.Select(s => s.SeasonNumber));
+    }
+
+    [Fact]
+    public void WhenServiceFails_ReturnsError()
+    {
+        // A missing service makes every service call throw
+        var controller = new SeasonsController(null!);
+
+        AssertError(controller.GetAllSeasons(), 200, null, "An error occurred while processing the request");
+    }
+
+    private static void AssertError(IActionResult result, int statusCode, string? error, string message)
+    {
+        var objectResult = Assert.IsAssignableFrom<ObjectResult>(result);
+        Assert.Equal(statusCode, objectResult.StatusCode);
+        var response = Assert.IsType<ApiResponse<object>>(objectResult.Value);
+        Assert.False(response.Success);
+        Assert.Null(response.Data);
+        Assert.Equal(message, response.Message);
+        if (error == null)
+            Assert.False(string.IsNullOrEmpty(response.Error));
+        else
+            Assert.Equal(error, response.Error);
+    }
 }

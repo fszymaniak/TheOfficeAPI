@@ -34,3 +34,5 @@ Documentation/
 .git/
 tests/*/bin/
 tests/*/obj/
+# SDK pin is for local/CI builds; the image uses the SDK from its base image
+global.json
