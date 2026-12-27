@@ -135,4 +135,67 @@ public class EpisodesControllerTests
         Assert.NotNull(response?.Data);
         Assert.Equal(6, response.Data.Count); // Season 1 has 6 episodes
     }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(10)]
+    public void SeasonJustOutsideRange_ReturnsError(int season)
+    {
+        // Level 1 reports errors in the body and still returns 200 OK
+        const string error = "Season parameter is outside of the scope. Please select the season number between 1 and 9 (inclusive).";
+
+        AssertError(_controller.GetSeasonEpisodes(season), 200, error, "Invalid request");
+        AssertError(_controller.GetEpisode(season, 1), 200, error, "Invalid request");
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(7)]
+    public void EpisodeJustOutsideRange_ReturnsError(int episode)
+    {
+        AssertError(_controller.GetEpisode(1, episode), 200,
+            "Episode parameter is outside of the scope. Please select the episode number between 1 and 6 (inclusive).",
+            "Invalid request");
+    }
+
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(1, 6)]
+    [InlineData(9, 1)]
+    [InlineData(9, 23)]
+    public void RangeBoundaries_ReturnRequestedData(int season, int episode)
+    {
+        var episodes = Assert.IsType<ApiResponse<List<Episode>>>(
+            Assert.IsType<OkObjectResult>(_controller.GetSeasonEpisodes(season)).Value);
+        Assert.All(episodes.Data!, e => Assert.Equal(season, e.Season));
+
+        var response = Assert.IsType<ApiResponse<Episode>>(
+            Assert.IsType<OkObjectResult>(_controller.GetEpisode(season, episode)).Value);
+        Assert.Equal(season, response.Data!.Season);
+        Assert.Equal(episode, response.Data.EpisodeNumber);
+    }
+
+    [Fact]
+    public void WhenServiceFails_ReturnsError()
+    {
+        // A missing service makes every service call throw
+        var controller = new EpisodesController(null!);
+
+        AssertError(controller.GetSeasonEpisodes(1), 200, null, "An error occurred while processing the request");
+        AssertError(controller.GetEpisode(1, 1), 200, null, "An error occurred while processing the request");
+    }
+
+    private static void AssertError(IActionResult result, int statusCode, string? error, string message)
+    {
+        var objectResult = Assert.IsAssignableFrom<ObjectResult>(result);
+        Assert.Equal(statusCode, objectResult.StatusCode);
+        var response = Assert.IsType<ApiResponse<object>>(objectResult.Value);
+        Assert.False(response.Success);
+        Assert.Null(response.Data);
+        Assert.Equal(message, response.Message);
+        if (error == null)
+            Assert.False(string.IsNullOrEmpty(response.Error));
+        else
+            Assert.Equal(error, response.Error);
+    }
 }
