@@ -34,36 +34,6 @@ public class EpisodesControllerTests
     }
 
     [Fact]
-    public void GetSeasonEpisodes_IncludesHypermediaLinks()
-    {
-        // Act
-        var result = _controller.GetSeasonEpisodes(1) as OkObjectResult;
-        var response = result?.Value as HateoasResponse<List<EpisodeResource>>;
-
-        // Assert
-        Assert.NotNull(response);
-        Assert.NotNull(response.Links);
-        Assert.NotEmpty(response.Links);
-
-        // Check response-level links
-        var selfLink = response.Links.FirstOrDefault(l => l.Rel == "self");
-        Assert.NotNull(selfLink);
-
-        var seasonLink = response.Links.FirstOrDefault(l => l.Rel == "season");
-        Assert.NotNull(seasonLink);
-
-        var collectionLink = response.Links.FirstOrDefault(l => l.Rel == "collection");
-        Assert.NotNull(collectionLink);
-
-        // Check each episode has links
-        Assert.All(response.Data!, episode =>
-        {
-            Assert.NotNull(episode.Links);
-            Assert.NotEmpty(episode.Links);
-        });
-    }
-
-    [Fact]
     public void GetSeasonEpisodes_WithInvalidSeason_Returns404NotFound()
     {
         // Act
@@ -95,60 +65,6 @@ public class EpisodesControllerTests
         Assert.Equal(1, response.Data.Season);
         Assert.Equal(1, response.Data.EpisodeNumber);
         Assert.Equal("Episode retrieved successfully", response.Message);
-    }
-
-    [Fact]
-    public void GetEpisode_IncludesNextAndPreviousLinks()
-    {
-        // Act - Get middle episode
-        var result = _controller.GetEpisode(2, 5) as OkObjectResult;
-        var response = result?.Value as HateoasResponse<EpisodeResource>;
-
-        // Assert
-        Assert.NotNull(response);
-        Assert.NotNull(response.Data);
-        Assert.NotNull(response.Data.Links);
-
-        // Check for next link
-        var nextLink = response.Data.Links.FirstOrDefault(l => l.Rel == "next");
-        Assert.NotNull(nextLink);
-        Assert.Equal("/api/v3/seasons/2/episodes/6", nextLink.Href);
-
-        // Check for previous link
-        var previousLink = response.Data.Links.FirstOrDefault(l => l.Rel == "previous");
-        Assert.NotNull(previousLink);
-        Assert.Equal("/api/v3/seasons/2/episodes/4", previousLink.Href);
-
-        // Check for parent links
-        var seasonLink = response.Data.Links.FirstOrDefault(l => l.Rel == "season");
-        Assert.NotNull(seasonLink);
-
-        var episodesLink = response.Data.Links.FirstOrDefault(l => l.Rel == "episodes");
-        Assert.NotNull(episodesLink);
-
-        var collectionLink = response.Data.Links.FirstOrDefault(l => l.Rel == "collection");
-        Assert.NotNull(collectionLink);
-    }
-
-    [Fact]
-    public void GetFirstEpisode_HasNoPreviousLink()
-    {
-        // Act - Get first episode
-        var result = _controller.GetEpisode(1, 1) as OkObjectResult;
-        var response = result?.Value as HateoasResponse<EpisodeResource>;
-
-        // Assert
-        Assert.NotNull(response);
-        Assert.NotNull(response.Data);
-        Assert.NotNull(response.Data.Links);
-
-        // Check that previous link does not exist
-        var previousLink = response.Data.Links.FirstOrDefault(l => l.Rel == "previous");
-        Assert.Null(previousLink);
-
-        // But next link should exist
-        var nextLink = response.Data.Links.FirstOrDefault(l => l.Rel == "next");
-        Assert.NotNull(nextLink);
     }
 
     [Fact]
@@ -212,5 +128,164 @@ public class EpisodesControllerTests
         Assert.Equal(1, response.Data.EpisodeNumber);
         Assert.NotEmpty(response.Data.Title);
         Assert.NotEmpty(response.Data.ReleasedDate);
+    }
+
+    [Fact]
+    public void GetSeasonEpisodes_ReturnsExactHypermediaLinks()
+    {
+        var response = GetSeasonEpisodesResponse(2);
+
+        AssertLinks(response.Links,
+            ("self", "/api/v3/seasons/2/episodes"),
+            ("season", "/api/v3/seasons/2"),
+            ("collection", "/api/v3/seasons"));
+        Assert.All(response.Data!, episode => AssertLinks(episode.Links,
+            ("self", $"/api/v3/seasons/2/episodes/{episode.EpisodeNumber}"),
+            ("season", "/api/v3/seasons/2")));
+    }
+
+    [Fact]
+    public void GetEpisode_InMiddleOfSeason_ReturnsExactHypermediaLinks()
+    {
+        var response = GetEpisodeResponse(2, 5);
+
+        AssertLinks(response.Links,
+            ("self", "/api/v3/seasons/2/episodes/5"),
+            ("collection", "/api/v3/seasons"));
+        AssertLinks(response.Data!.Links,
+            ("self", "/api/v3/seasons/2/episodes/5"),
+            ("next", "/api/v3/seasons/2/episodes/6"),
+            ("previous", "/api/v3/seasons/2/episodes/4"),
+            ("season", "/api/v3/seasons/2"),
+            ("episodes", "/api/v3/seasons/2/episodes"),
+            ("collection", "/api/v3/seasons"));
+    }
+
+    [Fact]
+    public void GetEpisode_FirstOfSeason_HasNextButNoPreviousLink()
+    {
+        var response = GetEpisodeResponse(1, 1);
+
+        AssertLinks(response.Data!.Links,
+            ("self", "/api/v3/seasons/1/episodes/1"),
+            ("next", "/api/v3/seasons/1/episodes/2"),
+            ("season", "/api/v3/seasons/1"),
+            ("episodes", "/api/v3/seasons/1/episodes"),
+            ("collection", "/api/v3/seasons"));
+    }
+
+    [Fact]
+    public void GetEpisode_LastOfSeason_HasPreviousButNoNextLink()
+    {
+        var response = GetEpisodeResponse(1, 6);
+
+        AssertLinks(response.Data!.Links,
+            ("self", "/api/v3/seasons/1/episodes/6"),
+            ("previous", "/api/v3/seasons/1/episodes/5"),
+            ("season", "/api/v3/seasons/1"),
+            ("episodes", "/api/v3/seasons/1/episodes"),
+            ("collection", "/api/v3/seasons"));
+    }
+
+    [Fact]
+    public void GetEpisode_FollowingNextLinks_VisitsWholeSeasonInOrder()
+    {
+        var visited = new List<int?>();
+        string? href = "/api/v3/seasons/1/episodes/1";
+
+        while (href != null)
+        {
+            var episode = GetEpisodeResponse(1, int.Parse(href.Split('/')[^1])).Data!;
+            visited.Add(episode.EpisodeNumber);
+            Assert.True(visited.Count <= 6, "next links must not loop");
+            href = episode.Links.SingleOrDefault(l => l.Rel == "next")?.Href;
+        }
+
+        Assert.Equal(new int?[] { 1, 2, 3, 4, 5, 6 }, visited);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(10)]
+    public void SeasonJustOutsideRange_Returns404WithCollectionLink(int season)
+    {
+        foreach (var result in new[] { _controller.GetSeasonEpisodes(season), _controller.GetEpisode(season, 1) })
+        {
+            var response = AssertError(result, 404);
+
+            Assert.Equal("Season parameter is outside of the scope. Please select the season number between 1 and 9 (inclusive).", response.Error);
+            Assert.Equal("Invalid request", response.Message);
+            AssertLinks(response.Links, ("collection", "/api/v3/seasons"));
+        }
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(9)]
+    public void GetSeasonEpisodes_SeasonAtRangeBoundary_ReturnsThatSeason(int season)
+    {
+        var response = GetSeasonEpisodesResponse(season);
+
+        Assert.NotEmpty(response.Data!);
+        Assert.All(response.Data!, episode => Assert.Equal(season, episode.Season));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(7)]
+    public void EpisodeJustOutsideRange_Returns404WithNavigationLinks(int episode)
+    {
+        var response = AssertError(_controller.GetEpisode(1, episode), 404);
+
+        Assert.Equal("Episode parameter is outside of the scope. Please select the episode number between 1 and 6 (inclusive).", response.Error);
+        Assert.Equal("Invalid request", response.Message);
+        AssertLinks(response.Links,
+            ("episodes", "/api/v3/seasons/1/episodes"),
+            ("season", "/api/v3/seasons/1"),
+            ("collection", "/api/v3/seasons"));
+    }
+
+    [Fact]
+    public void WhenServiceFails_Returns500WithError()
+    {
+        // A missing service makes every service call throw
+        var controller = new EpisodesController(null!);
+
+        foreach (var result in new[] { controller.GetSeasonEpisodes(1), controller.GetEpisode(1, 1) })
+        {
+            var response = AssertError(result, 500);
+
+            Assert.False(string.IsNullOrEmpty(response.Error));
+            Assert.Equal("An error occurred while processing the request", response.Message);
+        }
+    }
+
+    private HateoasResponse<List<EpisodeResource>> GetSeasonEpisodesResponse(int season)
+    {
+        var result = Assert.IsType<OkObjectResult>(_controller.GetSeasonEpisodes(season));
+        return Assert.IsType<HateoasResponse<List<EpisodeResource>>>(result.Value);
+    }
+
+    private HateoasResponse<EpisodeResource> GetEpisodeResponse(int season, int episode)
+    {
+        var result = Assert.IsType<OkObjectResult>(_controller.GetEpisode(season, episode));
+        return Assert.IsType<HateoasResponse<EpisodeResource>>(result.Value);
+    }
+
+    private static HateoasResponse<object> AssertError(IActionResult result, int statusCode)
+    {
+        var objectResult = Assert.IsAssignableFrom<ObjectResult>(result);
+        Assert.Equal(statusCode, objectResult.StatusCode);
+        var response = Assert.IsType<HateoasResponse<object>>(objectResult.Value);
+        Assert.False(response.Success);
+        Assert.Null(response.Data);
+        return response;
+    }
+
+    private static void AssertLinks(IEnumerable<Link> links, params (string Rel, string Href)[] expected)
+    {
+        Assert.Equal(
+            expected.Select(e => (e.Rel, e.Href, Method: "GET")),
+            links.Select(l => (l.Rel, l.Href, l.Method)));
     }
 }
