@@ -228,6 +228,8 @@ The project uses **Stryker.NET** for mutation testing to assess the quality and 
 
 Mutation reports are automatically generated and published to GitHub Pages on every push to `main` or `develop` branches.
 
+CI splits the run into three parallel jobs and merges their reports with `scripts/merge-stryker-reports.py`. Files in `Common/Data` are excluded because they contain only episode data.
+
 **Run Mutation Tests Locally:**
 ```bash
 # Install Stryker tool (one-time setup)
