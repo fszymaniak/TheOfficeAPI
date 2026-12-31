@@ -49,15 +49,7 @@ export API_BASE_URL=https://your-api-domain.com
 
 ### GitHub Actions Setup
 
-E2E tests run automatically in the **CD (Continuous Deployment) pipeline** after successful deployment to Railway.
-
-The `API_BASE_URL` is configured in `.github/workflows/cd.yaml` as:
-```yaml
-env:
-  API_BASE_URL: ${{ vars.API_BASE_URL || 'https://theofficeapi-production-5d8f.up.railway.app' }}
-```
-
-**No additional configuration needed** - E2E tests run automatically after each deployment to validate the deployed API.
+E2E tests run in the CD workflow (`.github/workflows/cd.yaml`) after each deployment to Mikrus. They reach the application through an SSH tunnel at `http://localhost:5000`, because nginx limits the public address to 10 requests per second. See [Documentation/MikrusDeployment.md](../../Documentation/MikrusDeployment.md).
 
 ## Running Tests Locally
 
@@ -104,49 +96,7 @@ dotnet test tests/TheOfficeAPI.Tests.E2E/TheOfficeAPI.Tests.E2E.csproj
 
 The E2E tests are integrated into the **CD (Continuous Deployment) pipeline**, NOT the CI pipeline.
 
-### Workflow Job: `e2e-tests` (in `cd.yaml`)
-
-```yaml
-e2e-tests:
-  runs-on: ubuntu-latest
-  name: End-to-End Tests
-  needs: health-check
-  env:
-    API_BASE_URL: ${{ env.API_BASE_URL }}
-```
-
-**Key Points:**
-- Runs in the **CD pipeline** after successful deployment
-- Executes after the `health-check` job confirms API is responding
-- Tests the **newly deployed** Railway instance
-- Filters tests by `Category=E2E`
-- Publishes test results to GitHub Actions
-
-### When E2E Tests Run
-
-E2E tests run automatically after deployment in these scenarios:
-
-1. **After Railway auto-deploys** from main/develop branches
-2. **After health check passes** confirming API is accessible
-3. **Before declaring deployment successful**
-
-### Pipeline Flow
-
-```
-CI Pipeline (ci.yaml)
-├── Build & Unit Tests
-├── Mocked Integration Tests
-└── Code Quality
-
-CD Pipeline (cd.yaml) - Only runs on main/develop
-├── Check CI Status
-├── Wait for Railway Deployment
-├── Health Check
-├── E2E Tests ⬅️ Tests run here!
-├── Live Integration Tests
-├── Smoke Tests
-└── CD Summary
-```
+The `deploy` job in `cd.yaml` publishes the application, deploys it, runs these tests (`Category=E2E`) and then checks the public address.
 
 **Why CD not CI?** E2E tests validate the deployed environment, so they must run AFTER deployment, not before.
 
@@ -228,14 +178,12 @@ export API_BASE_URL=https://your-api.com
 ### Tests pass locally but fail in CD
 
 **Possible causes:**
-1. Different API instance between local and Railway deployment
-2. Network/firewall restrictions in GitHub Actions runners
-3. Deployment not fully complete when tests run
+1. The deployed version differs from your local one
+2. The SSH tunnel to the server could not be opened
 
 **Solutions:**
-- Verify the Railway deployment completed successfully
-- Check Railway deployment logs for errors
-- Ensure the `API_BASE_URL` repository variable (or its default in `cd.yaml`) is correct
+- Check the `Deploy` step in the CD run
+- Check the application log on the server: `journalctl -u theofficeapi -n 50`
 - Review GitHub Actions CD logs for detailed error messages
 
 ## Best Practices

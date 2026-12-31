@@ -307,6 +307,10 @@ MATURITY_LEVEL=Level3 dotnet run --project src/TheOfficeAPI
 
 ## Deployment
 
+### Mikrus VPS
+
+`main` is deployed to a Mikrus server by the CD workflow. See [Documentation/MikrusDeployment.md](Documentation/MikrusDeployment.md).
+
 ### Railway
 
 The application is configured for deployment on Railway. It automatically:
