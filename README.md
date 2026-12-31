@@ -11,7 +11,7 @@ The Office API is an educational project that implements all four levels of the 
 - **Four Richardson Maturity Levels**: Complete implementations of Levels 0-3
 - **Episode Data**: Information about all 9 seasons of "The Office"
 - **Interactive Documentation**: Swagger UI for all API versions
-- **Multiple Deployment Options**: Local, Docker, and Railway support
+- **Multiple Deployment Options**: Local, Docker, and Mikrus VPS
 - **.NET 10.0**: Built with the latest .NET framework
 - **Educational Resource**: Perfect for learning REST API design principles
 
@@ -310,15 +310,6 @@ MATURITY_LEVEL=Level3 dotnet run --project src/TheOfficeAPI
 ### Mikrus VPS
 
 `main` is deployed to a Mikrus server by the CD workflow. See [Documentation/MikrusDeployment.md](Documentation/MikrusDeployment.md).
-
-### Railway
-
-The application is configured for deployment on Railway. It automatically:
-- Detects the `PORT` environment variable
-- Binds to `0.0.0.0` for external access
-- Configures proper health checks
-
-For deployment instructions, see [Documentation/RailwayDeployment.md](Documentation/RailwayDeployment.md).
 
 ### Docker Deployment
 

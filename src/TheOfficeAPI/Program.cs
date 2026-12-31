@@ -26,14 +26,14 @@ public class Program
         var environmentOptions =
             builder.Configuration.GetSection(EnvironmentOptions.SectionName).Get<EnvironmentOptions>();
 
-        // RAILWAY: Use Railway's PORT environment variable and bind to 0.0.0.0
+        // When PORT is set (e.g. in Docker), listen on all interfaces
         var port = Environment.GetEnvironmentVariable("PORT");
         string url;
         
         if (port != null)
         {
             url = $"http://0.0.0.0:{port}";
-            Console.WriteLine($"=== RAILWAY/PRODUCTION MODE ===");
+            Console.WriteLine($"=== PORT FROM ENVIRONMENT ===");
             Console.WriteLine($"PORT from environment: {port}");
             Console.WriteLine($"Binding to: {url}");
             Console.WriteLine($"================================");
@@ -41,7 +41,7 @@ public class Program
         else
         {
             url = serverOptions?.DefaultUrl ?? "http://localhost:5000";
-            Console.WriteLine($"=== LOCAL DEVELOPMENT MODE ===");
+            Console.WriteLine($"=== URL FROM CONFIGURATION ===");
             Console.WriteLine($"Using config URL: {url}");
             Console.WriteLine($"================================");
         }
@@ -194,7 +194,7 @@ public class Program
         Console.WriteLine("Root: /");
         Console.WriteLine("==================================");
     
-        // Don't use HTTPS redirect on Railway
+        // No HTTPS redirect: the app is served over plain HTTP behind a reverse proxy
         app.UseRouting();
         app.UseAuthorization();
         app.MapControllers();

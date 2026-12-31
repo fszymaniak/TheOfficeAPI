@@ -86,7 +86,7 @@ namespace TheOfficeAPI.Common.Extensions
                 TheOfficeAPI.Level3.Extensions.SwaggerConfiguration.UseSwaggerMiddleware(app);
             }
 
-            // Don't use HTTPS redirect on Railway/production
+            // No HTTPS redirect in production: the app is served over plain HTTP behind a reverse proxy
             if (app.Environment.IsDevelopment())
             {
                 app.UseHttpsRedirection();
