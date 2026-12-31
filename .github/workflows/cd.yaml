@@ -1,4 +1,4 @@
-﻿name: CD - Continuous Deployment
+name: CD - Continuous Deployment
 
 on:
   workflow_run:
@@ -7,281 +7,100 @@ on:
       - completed
     branches:
       - main
-      - develop
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
 
 env:
-  DOTNET_VERSION: '10.0.x'
-  BUILD_CONFIGURATION: 'Release'
-  # Set the API_BASE_URL repository variable to point CD at another host
-  API_BASE_URL: ${{ vars.API_BASE_URL || 'https://theofficeapi-production-5d8f.up.railway.app' }}
+  DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
 
 jobs:
-  # Job 1: Check CI Status
-  check-ci-status:
+  deploy:
     runs-on: ubuntu-latest
-    name: Check CI Status
-    
-    steps:
-      - name: Check if CI passed
-        if: github.event.workflow_run.conclusion != 'success'
-        run: |
-          echo "FAILED: CI pipeline failed - skipping deployment verification"
-          exit 1
-
-      - name: CI passed
-        run: |
-          echo "SUCCESS: CI pipeline passed"
-          echo "Railway will auto-deploy from GitHub integration"
-
-  # Job 2: Wait for Railway Auto-Deployment
-  wait-for-deployment:
-    runs-on: ubuntu-latest
-    name: Wait for Railway Deployment
-    needs: check-ci-status
-    
-    steps:
-      - name: Wait for Railway to deploy
-        run: |
-          echo "Waiting for Railway to auto-deploy from GitHub..."
-          echo "This usually takes 2-3 minutes"
-          sleep 120
-
-  # Job 3: Health Check
-  health-check:
-    runs-on: ubuntu-latest
-    name: Health Check
-    needs: wait-for-deployment
-    
-    steps:
-      - name: Install dependencies
-        run: sudo apt-get update && sudo apt-get install -y jq
-
-      - name: Check API liveness
-        run: |
-          echo "Checking API liveness probe..."
-
-          success=false
-          for i in {1..15}; do
-            # Try all version endpoints since we don't know which MATURITY_LEVEL is deployed
-            for version in v0 v1 v2 v3; do
-              if curl -f -s "${{ env.API_BASE_URL }}/api/$version/health/live" > /dev/null 2>&1; then
-                echo "SUCCESS: API is alive via /api/$version/health/live (attempt $i)"
-                success=true
-                break 2
-              fi
-            done
-            echo "Waiting for API liveness... (attempt $i/15)"
-            sleep 10
-          done
-
-          if [ "$success" = false ]; then
-            echo "FAILED: Liveness check failed - API not responding after 2.5 minutes"
-            exit 1
-          fi
-
-      - name: Check API readiness
-        run: |
-          echo "Checking API readiness probe..."
-
-          # Try all version endpoints to check readiness
-          readiness_found=false
-          for version in v0 v1 v2 v3; do
-            if response=$(curl -f -s "${{ env.API_BASE_URL }}/api/$version/health/ready" 2>&1); then
-              echo "SUCCESS: API is ready via /api/$version/health/ready"
-              echo "Response: $response"
-              readiness_found=true
-              break
-            fi
-          done
-
-          if [ "$readiness_found" = false ]; then
-            echo "WARNING: Readiness check endpoint not responding, but continuing..."
-          fi
-
-      - name: Verify Swagger endpoints
-        run: |
-          echo "Verifying Swagger endpoints..."
-
-          if curl -f -s "${{ env.API_BASE_URL }}/swagger/index.html" > /dev/null; then
-            echo "SUCCESS: Swagger UI is accessible"
-          else
-            echo "FAILED: Swagger UI is not accessible"
-            exit 1
-          fi
-
-          # Check for any available Swagger version (v0, v1, v2 or v3)
-          swagger_found=false
-          for version in v0 v1 v2 v3; do
-            if curl -f -s "${{ env.API_BASE_URL }}/swagger/$version/swagger.json" | jq . > /dev/null 2>&1; then
-              echo "SUCCESS: Swagger JSON $version is valid"
-              swagger_found=true
-              break
-            fi
-          done
-
-          if [ "$swagger_found" = false ]; then
-            echo "FAILED: No valid Swagger JSON found (tried v0, v1, v2, v3)"
-            exit 1
-          fi
-
-          echo ""
-          echo "Health check passed!"
-
-  # Job 4: End-to-End Tests
-  e2e-tests:
-    runs-on: ubuntu-latest
-    name: End-to-End Tests
-    needs: health-check
+    name: Deploy to Mikrus
+    timeout-minutes: 15
+    # A fork's pull request from a branch named "main" also matches the branch
+    # filter above, so accept only pushes to this repository
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          ref: ${{ env.DEPLOY_SHA }}
+
+      - name: Configure SSH
+        env:
+          MIKRUS_HOST: ${{ secrets.MIKRUS_HOST }}
+          MIKRUS_SSH_PORT: ${{ secrets.MIKRUS_SSH_PORT }}
+          MIKRUS_SSH_KEY: ${{ secrets.MIKRUS_SSH_KEY }}
+          MIKRUS_KNOWN_HOSTS: ${{ secrets.MIKRUS_KNOWN_HOSTS }}
+        run: |
+          for name in MIKRUS_HOST MIKRUS_SSH_PORT MIKRUS_SSH_KEY MIKRUS_KNOWN_HOSTS; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing repository secret $name (see Documentation/MikrusDeployment.md)"
+              exit 1
+            fi
+          done
+          install -d -m 700 ~/.ssh
+          (umask 077; printf '%s\n' "$MIKRUS_SSH_KEY" > ~/.ssh/deploy_key)
+          printf '%s\n' "$MIKRUS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<EOF
+          Host mikrus
+            HostName $MIKRUS_HOST
+            Port $MIKRUS_SSH_PORT
+            User deploy
+            IdentityFile ~/.ssh/deploy_key
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+            ConnectTimeout 20
+            ServerAliveInterval 15
+            ExitOnForwardFailure yes
+          EOF
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
 
-      - name: Restore dependencies
-        run: dotnet restore TheOfficeAPI.sln
+      - name: Publish self-contained application
+        run: dotnet publish src/TheOfficeAPI/TheOfficeAPI.csproj --configuration Release --runtime linux-x64 --self-contained --output publish
 
-      - name: Build solution
-        run: dotnet build TheOfficeAPI.sln --configuration ${{ env.BUILD_CONFIGURATION }} --no-restore
+      - name: Deploy
+        run: tar -czf - -C publish . | ssh mikrus "deploy $DEPLOY_SHA"
 
-      - name: Run E2E tests against deployed API
+      # Through an SSH tunnel, because nginx limits the public address to 10 requests/s
+      - name: Run E2E tests against the deployed API
+        env:
+          API_BASE_URL: http://localhost:5000
         run: |
-          dotnet test tests/TheOfficeAPI.Tests.E2E/TheOfficeAPI.Tests.E2E.csproj --configuration ${{ env.BUILD_CONFIGURATION }} --no-build --verbosity normal --logger trx --filter "Category=E2E"
+          ssh -fN -L 5000:localhost:5000 mikrus
+          dotnet test tests/TheOfficeAPI.Tests.E2E/TheOfficeAPI.Tests.E2E.csproj --configuration Release --filter "Category=E2E" --logger trx
+
+      - name: Check public address
         env:
-          API_BASE_URL: ${{ env.API_BASE_URL }}
-
-      - name: Publish E2E test results
-        uses: dorny/test-reporter@v1
-        if: success() || failure()
-        with:
-          name: E2E Test Results
-          path: '**/*.trx'
-          reporter: dotnet-trx
-
-  # Job 5: Live Integration Tests
-  live-integration-tests:
-    runs-on: ubuntu-latest
-    name: Live Integration Tests
-    needs: health-check
-    
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v4
-        with:
-          global-json-file: global.json
-
-      - name: Restore dependencies
-        run: dotnet restore TheOfficeAPI.sln
-
-      - name: Build solution
-        run: dotnet build TheOfficeAPI.sln --configuration ${{ env.BUILD_CONFIGURATION }} --no-restore
-
-      - name: Run health check integration tests
-        run: dotnet test tests/TheOfficeAPI.Level0.Tests.Integration/TheOfficeAPI.Level0.Tests.Integration.csproj --configuration ${{ env.BUILD_CONFIGURATION }} --no-build --verbosity normal --logger trx --filter "Category=HealthCheck"
-        env:
-          ASPNETCORE_ENVIRONMENT: Production
-          API_BASE_URL: ${{ env.API_BASE_URL }}
-        continue-on-error: true
-
-      - name: Run documentation integration tests
-        run: dotnet test tests/TheOfficeAPI.Level0.Tests.Integration/TheOfficeAPI.Level0.Tests.Integration.csproj --configuration ${{ env.BUILD_CONFIGURATION }} --no-build --verbosity normal --logger trx --filter "Category=Documentation"
-        env:
-          ASPNETCORE_ENVIRONMENT: Production
-          API_BASE_URL: ${{ env.API_BASE_URL }}
-        continue-on-error: true
-
-      - name: Publish live integration test results
-        uses: dorny/test-reporter@v1
-        if: success() || failure()
-        with:
-          name: Live Integration Test Results
-          path: '**/*.trx'
-          reporter: dotnet-trx
-
-  # Job 6: Smoke Tests
-  smoke-tests:
-    runs-on: ubuntu-latest
-    name: Smoke Tests
-    needs: health-check
-    
-    steps:
-      - name: Test API endpoints
+          PUBLIC_URL: ${{ vars.API_BASE_URL }}
         run: |
-          echo "Running smoke tests on Railway API..."
-
-          echo "Testing /swagger..."
-          curl -f -s "${{ env.API_BASE_URL }}/swagger/index.html" > /dev/null || exit 1
-          echo "SUCCESS: Swagger UI works"
-
-          # Check for any available Swagger version (v0, v1, v2 or v3)
-          swagger_found=false
-          for version in v0 v1 v2 v3; do
-            if curl -f -s "${{ env.API_BASE_URL }}/swagger/$version/swagger.json" > /dev/null 2>&1; then
-              echo "SUCCESS: Swagger JSON $version works"
-              swagger_found=true
-              break
-            fi
-          done
-
-          if [ "$swagger_found" = false ]; then
-            echo "FAILED: No valid Swagger JSON found (tried v0, v1, v2, v3)"
+          if [ -z "$PUBLIC_URL" ]; then
+            echo "::error::Set the API_BASE_URL repository variable to the public address"
             exit 1
           fi
+          curl -fsS --retry 5 --retry-all-errors --retry-delay 3 -m 15 "${PUBLIC_URL%/}/api/v0/health/live"
+          echo "Deployed $DEPLOY_SHA to $PUBLIC_URL" >> "$GITHUB_STEP_SUMMARY"
 
-          echo ""
-          echo "All smoke tests passed!"
-
-  # Job 7: CD Summary
-  cd-summary:
-    runs-on: ubuntu-latest
-    name: CD Summary
-    needs: [check-ci-status, wait-for-deployment, health-check, e2e-tests, live-integration-tests, smoke-tests]
-    if: always()
-    
-    steps:
-      - name: Deployment Success
-        if: needs.smoke-tests.result == 'success' && needs.e2e-tests.result == 'success'
-        run: |
-          echo "=================================================="
-          echo "CD Pipeline - Deployment Verification Successful!"
-          echo "=================================================="
-          echo ""
-          echo "Railway Auto-Deployment: SUCCESS"
-          echo "Health Check: PASSED"
-          echo "E2E Tests: PASSED"
-          echo "Live Integration Tests: PASSED"
-          echo "Smoke Tests: PASSED"
-          echo ""
-          echo "Live API: ${{ env.API_BASE_URL }}/swagger"
-          echo "Swagger UI: ${{ env.API_BASE_URL }}/swagger"
-          echo "OpenAPI Spec: ${{ env.API_BASE_URL }}/swagger/v{0|1|2|3}/swagger.json (depends on MATURITY_LEVEL)"
-          echo ""
-          echo "Branch: ${{ github.ref_name }}"
-          echo "Commit: ${{ github.sha }}"
-
-      - name: Deployment Failure
-        if: |
-          needs.health-check.result == 'failure' ||
-          needs.e2e-tests.result == 'failure' ||
-          needs.live-integration-tests.result == 'failure' ||
-          needs.smoke-tests.result == 'failure'
-        run: |
-          echo "=================================================="
-          echo "CD Pipeline - Deployment Verification Failed!"
-          echo "=================================================="
-          echo ""
-          echo "Failed stages:"
-          [ "${{ needs.health-check.result }}" == "failure" ] && echo "FAILED: Health Check"
-          [ "${{ needs.e2e-tests.result }}" == "failure" ] && echo "FAILED: E2E Tests"
-          [ "${{ needs.live-integration-tests.result }}" == "failure" ] && echo "FAILED: Live Integration Tests"
-          [ "${{ needs.smoke-tests.result }}" == "failure" ] && echo "FAILED: Smoke Tests"
-          echo ""
-          echo "Check Railway deployment logs for details"
-          exit 1
+      - name: Upload E2E test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-test-results
+          path: tests/TheOfficeAPI.Tests.E2E/TestResults
+          if-no-files-found: ignore
