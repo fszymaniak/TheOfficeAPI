@@ -92,7 +92,7 @@ public class ProgramTests : IDisposable
     }
 
     [Fact]
-    public void CreateWebApplication_WithPortEnvironmentVariable_UsesRailwayMode()
+    public void CreateWebApplication_WithPortEnvironmentVariable_CreatesApplication()
     {
         // Arrange
         SetEnvironmentVariable("MATURITY_LEVEL", null);
