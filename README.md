@@ -62,7 +62,7 @@ For detailed information about each level, see [Documentation/RichardsonMaturity
 3. **Access the API**
    - Application: http://localhost:5000
    - Swagger UI: http://localhost:5000/swagger
-   - Health Check: http://localhost:5000/health
+   - Health Check: http://localhost:5000/api/v0/health
 
 ### Running with Docker
 
@@ -102,7 +102,7 @@ All four API versions are available simultaneously through Swagger UI at `/swagg
 ### Level 0: Single Endpoint
 
 ```bash
-POST /api/theOffice
+POST /api/v0/theOffice
 Content-Type: application/json
 
 {
@@ -113,45 +113,43 @@ Content-Type: application/json
 ### Level 1: Resource-Based URIs
 
 ```bash
-POST /api/seasons
-POST /api/seasons/{seasonNumber}/episodes
-POST /api/seasons/{seasonNumber}/episodes/{episodeNumber}
+POST /api/v1/seasons
+POST /api/v1/seasons/{seasonNumber}/episodes
+POST /api/v1/seasons/{seasonNumber}/episodes/{episodeNumber}
 ```
 
 ### Level 2: HTTP Verbs
 
 ```bash
-GET /api/seasons
-GET /api/seasons/{seasonNumber}/episodes
-GET /api/seasons/{seasonNumber}/episodes/{episodeNumber}
+GET /api/v2/seasons
+GET /api/v2/seasons/{seasonNumber}
+GET /api/v2/seasons/{seasonNumber}/episodes
+GET /api/v2/seasons/{seasonNumber}/episodes/{episodeNumber}
 ```
 
 ### Level 3: HATEOAS
 
 ```bash
-GET /api/seasons
-GET /api/seasons/{seasonNumber}/episodes
-GET /api/episodes/{seasonNumber}/{episodeNumber}
+GET /api/v3/seasons
+GET /api/v3/seasons/{seasonNumber}
+GET /api/v3/seasons/{seasonNumber}/episodes
+GET /api/v3/seasons/{seasonNumber}/episodes/{episodeNumber}
 ```
 
-Responses include hypermedia links to related resources:
+Responses include hypermedia links to related resources. For example, the `data` part of `GET /api/v3/seasons/2/episodes/1`:
 ```json
 {
   "season": 2,
   "episodeNumber": 1,
   "title": "The Dundies",
   "releasedDate": "2005-09-20",
-  "_links": {
-    "self": {
-      "href": "/api/episodes/2/1"
-    },
-    "season": {
-      "href": "/api/seasons/2/episodes"
-    },
-    "allSeasons": {
-      "href": "/api/seasons"
-    }
-  }
+  "links": [
+    { "rel": "self", "href": "/api/v3/seasons/2/episodes/1", "method": "GET" },
+    { "rel": "next", "href": "/api/v3/seasons/2/episodes/2", "method": "GET" },
+    { "rel": "season", "href": "/api/v3/seasons/2", "method": "GET" },
+    { "rel": "episodes", "href": "/api/v3/seasons/2/episodes", "method": "GET" },
+    { "rel": "collection", "href": "/api/v3/seasons", "method": "GET" }
+  ]
 }
 ```
 

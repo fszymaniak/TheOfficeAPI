@@ -67,7 +67,7 @@ Content-Type: application/json
 
 ### Our Level 0 Implementation
 
-In this project, Level 0 is implemented through a single endpoint `/api/theOffice` that handles three actions:
+In this project, Level 0 is implemented through a single endpoint `/api/v0/theOffice` that handles three actions:
 
 - `getAllSeasons` - Retrieves all available seasons
 - `getSeasonEpisodes` - Gets episodes for a specific season
@@ -76,20 +76,20 @@ In this project, Level 0 is implemented through a single endpoint `/api/theOffic
 **Example:**
 ```bash
 # Get all seasons
-POST /api/theOffice
+POST /api/v0/theOffice
 {
   "action": "getAllSeasons"
 }
 
 # Get episodes from season 2
-POST /api/theOffice
+POST /api/v0/theOffice
 {
   "action": "getSeasonEpisodes",
   "season": 2
 }
 
 # Get specific episode
-POST /api/theOffice
+POST /api/v0/theOffice
 {
   "action": "getEpisode",
   "season": 2,
@@ -138,20 +138,20 @@ Content-Type: application/json
 
 In this project, Level 1 is implemented through resource-based endpoints:
 
-- `POST /api/seasons` - Retrieves all available seasons
-- `POST /api/seasons/{seasonNumber}/episodes` - Gets episodes for a specific season
-- `POST /api/seasons/{seasonNumber}/episodes/{episodeNumber}` - Gets a specific episode
+- `POST /api/v1/seasons` - Retrieves all available seasons
+- `POST /api/v1/seasons/{seasonNumber}/episodes` - Gets episodes for a specific season
+- `POST /api/v1/seasons/{seasonNumber}/episodes/{episodeNumber}` - Gets a specific episode
 
 **Example:**
 ```bash
 # Get all seasons
-POST /api/seasons
+POST /api/v1/seasons
 
 # Get episodes from season 2
-POST /api/seasons/2/episodes
+POST /api/v1/seasons/2/episodes
 
 # Get specific episode (Season 2, Episode 1)
-POST /api/seasons/2/episodes/1
+POST /api/v1/seasons/2/episodes/1
 ```
 
 ### Key Differences Between Level 0 and Level 1
